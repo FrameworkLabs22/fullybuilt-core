@@ -14,6 +14,8 @@ interface HeadlineChartSeries {
     color?: string;
     /** Not drawn; its readout stays, dimmed, so it can be turned back on. */
     hidden?: boolean;
+    /** A mark shown before the name in the readout: the client's or carrier's logo. The app supplies it (core knows no brands). */
+    icon?: React.ReactNode;
 }
 interface HeadlineChartProps {
     /** X-axis labels, one per point (dates, weeks, billing periods). */

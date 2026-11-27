@@ -26,6 +26,8 @@ export interface HeadlineChartSeries {
   color?: string;
   /** Not drawn; its readout stays, dimmed, so it can be turned back on. */
   hidden?: boolean;
+  /** A mark shown before the name in the readout: the client's or carrier's logo. The app supplies it (core knows no brands). */
+  icon?: React.ReactNode;
 }
 
 export interface HeadlineChartProps {
@@ -310,6 +312,7 @@ export function HeadlineChart({ labels, values, series, onToggleSeries, format, 
             const body = (
               <>
                 <span aria-hidden="true" className="inline-block h-2.5 w-2.5 flex-shrink-0 self-center rounded-sm" style={{ background: r.color }} />
+                {r.icon ? <span className="inline-flex self-center">{r.icon}</span> : null}
                 <span className="text-xs text-warm-sub">{r.name}</span>
                 <RollingNumber value={v != null ? format(v) : "—"} className="text-[15px] font-bold text-warm-ink" />
               </>

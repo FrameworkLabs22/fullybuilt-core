@@ -200,6 +200,7 @@ function HeadlineChart({ labels, values, series, onToggleSeries, format, compare
         const v = r.values[idx];
         const body = /* @__PURE__ */ jsxs(Fragment, { children: [
           /* @__PURE__ */ jsx("span", { "aria-hidden": "true", className: "inline-block h-2.5 w-2.5 flex-shrink-0 self-center rounded-sm", style: { background: r.color } }),
+          r.icon ? /* @__PURE__ */ jsx("span", { className: "inline-flex self-center", children: r.icon }) : null,
           /* @__PURE__ */ jsx("span", { className: "text-xs text-warm-sub", children: r.name }),
           /* @__PURE__ */ jsx(RollingNumber, { value: v != null ? format(v) : "\u2014", className: "text-[15px] font-bold text-warm-ink" })
         ] });
