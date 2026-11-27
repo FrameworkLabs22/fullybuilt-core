@@ -185,6 +185,22 @@ Two specifics worth knowing:
 - **`TIP` disables Recharts' tooltip easing.** The 400ms default makes the tip
   rubber-band behind the cursor on a dense axis.
 
+## The headline chart (v0.5.0)
+
+`HeadlineChart` is the house style for a single trend: the big number above the chart
+*is* the chart. Hover, drag or arrow keys move it; the digits roll (`RollingNumber`), the
+latest point pulses, and the line after the cursor fades. Chosen by Jack on 2026-11-27
+("B + option 1") because the Recharts defaults read as generic. It fills its parent, so it
+drops into `ChartCard` as the child; leave ChartCard's `ariaLabel` off (the chart is
+interactive and labels itself).
+
+It runs on **ECharts** (canvas), imported piece by piece from `echarts/core`. Costs to know:
+a page that uses it adds about 180 KB compressed (pages that don't are untouched, because the
+package is side-effect-free and unbundled), and canvas can't read CSS variables, so colours
+come from `WARM` and are re-read when `<html>`'s class or `data-theme` changes. ECharts
+6.1.0 crashes a line coloured by an **open-ended** `visualMap` piece (`{ lt: x }` alone):
+bound every piece on both sides.
+
 ## The three page-level layers
 
 Mount **once at the app root** — not in the dashboard layout, or login and every

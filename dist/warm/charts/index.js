@@ -14,6 +14,7 @@ import {
   barCursor,
   crosshairCursor
 } from "./constants";
+import { HeadlineChart } from "./HeadlineChart";
 export {
   BAR_RADIUS,
   BAR_RADIUS_H,
@@ -22,6 +23,7 @@ export {
   CHART_MARGIN_COMPACT,
   ChartDataTable,
   ChartEmpty,
+  HeadlineChart,
   WarmLegend,
   WarmTooltip,
   activeDot,

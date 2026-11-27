@@ -38,6 +38,8 @@ import { EmptyState } from "./EmptyState";
 import { SegTabs, SegList, SegTrigger, SegContent, segTrackClass, segItemClass } from "./Seg";
 import { PageTabList, PageTabTrigger } from "./PageTabs";
 import { CountUp } from "./CountUp";
+import { RollingNumber } from "./RollingNumber";
+import { HeadlineChart } from "./charts";
 import { Stagger } from "./Stagger";
 import { SPACE } from "./spacing";
 import { PageStack } from "./PageStack";
@@ -76,6 +78,7 @@ export {
   Field,
   GRID,
   GridRow,
+  HeadlineChart,
   Hint,
   Input,
   KpiStrip,
@@ -89,6 +92,7 @@ export {
   Pill,
   Radio,
   RankedListCard,
+  RollingNumber,
   SPACE,
   SectionLabel,
   SegContent,

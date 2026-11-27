@@ -19,3 +19,5 @@ export {
   barCursor,
   crosshairCursor,
 } from "./constants";
+export { HeadlineChart } from "./HeadlineChart";
+export type { HeadlineChartProps, HeadlineChartDelta } from "./HeadlineChart";
