@@ -3,6 +3,7 @@ import * as React from "react";
 import { useReducedMotion } from "framer-motion";
 const STEP = 1.1;
 const MS = 450;
+const CELL = { display: "inline-block", verticalAlign: "top", height: `${STEP}em` };
 function RollingNumber({ value, className, style }) {
   const reduced = useReducedMotion() ?? false;
   const chars = [...value];
@@ -11,10 +12,10 @@ function RollingNumber({ value, className, style }) {
     {
       className,
       "data-rolling-number": "",
-      style: { display: "inline-flex", alignItems: "flex-start", lineHeight: `${STEP}em`, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", ...style },
+      style: { display: "inline-block", lineHeight: `${STEP}em`, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", ...style },
       children: chars.map((c, i) => {
         const key = chars.length - i;
-        return /\d/.test(c) ? /* @__PURE__ */ jsx(Digit, { d: Number(c), reduced }, `d${key}`) : /* @__PURE__ */ jsx("span", { children: c }, `s${key}`);
+        return /\d/.test(c) ? /* @__PURE__ */ jsx(Digit, { d: Number(c), reduced }, `d${key}`) : /* @__PURE__ */ jsx("span", { style: CELL, children: c }, `s${key}`);
       })
     }
   );
@@ -46,13 +47,13 @@ function Digit({ d, reduced }) {
       clearTimeout(done);
     };
   }, [d, reduced]);
-  if (from === null) return /* @__PURE__ */ jsx("span", { style: { display: "inline-block", height: `${STEP}em` }, children: shown });
+  if (from === null) return /* @__PURE__ */ jsx("span", { style: CELL, children: shown });
   const up = shown > from;
   const start = up ? 0 : -STEP;
   const end = up ? -STEP : 0;
   const old = /* @__PURE__ */ jsx("span", { "aria-hidden": "true", style: { display: "block", height: `${STEP}em`, userSelect: "none" }, children: from }, "old");
   const now = /* @__PURE__ */ jsx("span", { style: { display: "block", height: `${STEP}em` }, children: shown }, "new");
-  return /* @__PURE__ */ jsx("span", { style: { display: "inline-block", height: `${STEP}em`, overflow: "hidden" }, children: /* @__PURE__ */ jsx(
+  return /* @__PURE__ */ jsx("span", { style: { ...CELL, overflow: "hidden" }, children: /* @__PURE__ */ jsx(
     "span",
     {
       style: {

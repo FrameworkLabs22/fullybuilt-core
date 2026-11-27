@@ -1,4 +1,4 @@
-import { jsx, jsxs } from "react/jsx-runtime";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import * as React from "react";
 import { useReducedMotion } from "framer-motion";
 import * as echarts from "echarts/core";
@@ -8,19 +8,29 @@ import { CanvasRenderer } from "echarts/renderers";
 import { WARM, resetWarmCache, seriesColor } from "../theme";
 import { RollingNumber } from "../RollingNumber";
 echarts.use([LineChart, EffectScatterChart, ScatterChart, GridComponent, TooltipComponent, VisualMapPiecewiseComponent, MarkLineComponent, CanvasRenderer]);
-function HeadlineChart({ labels, values, format, compare, delta, deltaLabel, reference, color, ariaLabel }) {
+const MAX_PULSES = 4;
+function HeadlineChart({ labels, values, series, onToggleSeries, format, compare, delta, deltaLabel, reference, color, partial, ariaLabel }) {
   const reduced = useReducedMotion();
   const boxRef = React.useRef(null);
   const chartRef = React.useRef(null);
-  const last = lastIndex(values);
-  const [idx, setIdx] = React.useState(last);
+  const multi = !!series;
+  const rows = React.useMemo(
+    () => series ? series.map((s, i) => ({ ...s, color: s.color ?? seriesColor(i) })) : [{ name: "", values: values ?? [], color: color ?? seriesColor(0), hidden: false }],
+    [series, values, color]
+  );
+  const n = labels.length;
+  const filled = (i) => rows.some((r) => r.values[i] != null);
+  const last = lastWhere(n, filled);
+  const partialI = partial && prevWhere(last, filled) >= 0 ? last : -1;
+  const rest = partialI >= 0 ? prevWhere(partialI, filled) : last;
+  const [idx, setIdx] = React.useState(rest);
   const idxRef = React.useRef(idx);
   const [themeTick, setThemeTick] = React.useState(0);
-  const valuesRef = React.useRef(values);
-  valuesRef.current = values;
+  const restRef = React.useRef(rest);
+  restRef.current = rest;
   React.useEffect(() => {
-    setIdx(last);
-  }, [last, values.length]);
+    setIdx(rest);
+  }, [rest, n]);
   React.useEffect(() => {
     if (typeof MutationObserver === "undefined") return;
     const obs = new MutationObserver(() => {
@@ -39,7 +49,7 @@ function HeadlineChart({ labels, values, format, compare, delta, deltaLabel, ref
       const info = e.axesInfo?.[0];
       if (info && typeof info.value === "number" && info.value !== idxRef.current) setIdx(info.value);
     });
-    chart.getZr().on("globalout", () => setIdx(lastIndex(valuesRef.current)));
+    chart.getZr().on("globalout", () => setIdx(restRef.current));
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el);
     return () => {
@@ -48,13 +58,63 @@ function HeadlineChart({ labels, values, format, compare, delta, deltaLabel, ref
       chartRef.current = null;
     };
   }, []);
+  const layout = React.useMemo(() => {
+    let k = 0;
+    const lines = rows.filter((r) => !r.hidden).map((r) => {
+      const main = k++;
+      const soFar = partialI >= 0 ? k++ : -1;
+      return { r, main, soFar };
+    });
+    return { lines, compareAt: !multi && compare ? k : -1 };
+  }, [rows, partialI, multi, compare]);
   React.useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
-    const c = color ?? seriesColor(0);
-    const n = values.length;
-    const lastI = lastIndex(values);
     const font = boxRef.current && getComputedStyle(boxRef.current).fontFamily || "sans-serif";
+    const width = multi ? 2 : 2.5;
+    const out = [];
+    layout.lines.forEach(({ r }, k) => {
+      out.push({
+        type: "line",
+        name: r.name,
+        data: partialI >= 0 ? r.values.map((v, i) => i === partialI ? null : v) : r.values,
+        connectNulls: true,
+        showSymbol: false,
+        lineStyle: { width, cap: "round", join: "round" },
+        emphasis: { focus: "series", lineStyle: { width: width + 0.5 } },
+        blur: { lineStyle: { opacity: 0.12 } },
+        z: 3,
+        markLine: k === 0 && reference ? {
+          symbol: "none",
+          silent: true,
+          lineStyle: { color: WARM.faint, type: [4, 4], width: 1 },
+          // Left end: the right end is where the latest point pulses.
+          label: { formatter: reference.label, position: "insideStartTop", color: WARM.sub, fontSize: 11, fontFamily: font, textBorderColor: WARM.card, textBorderWidth: 3 },
+          data: [{ yAxis: reference.value }]
+        } : void 0
+      });
+      if (partialI >= 0)
+        out.push({
+          type: "line",
+          name: r.name,
+          data: r.values.map((v, i) => i === rest || i === partialI ? v : null),
+          showSymbol: false,
+          silent: true,
+          z: 3,
+          lineStyle: { width, type: [5, 5], cap: "round" },
+          emphasis: { focus: "series" },
+          blur: { lineStyle: { opacity: 0.12 } }
+        });
+    });
+    if (layout.compareAt >= 0)
+      out.push({ type: "line", data: compare, connectNulls: true, showSymbol: false, silent: true, z: 2, lineStyle: { width: 1.5, type: [4, 4], color: WARM.faint, opacity: 0.6 } });
+    const pulse = !reduced && layout.lines.length <= MAX_PULSES;
+    layout.lines.forEach(({ r }) => {
+      const at = lastWhere(n, (i) => r.values[i] != null);
+      if (at < 0) return;
+      const dot = { data: [[at, r.values[at]]], symbolSize: multi ? 7 : 8, itemStyle: { color: r.color }, silent: true, z: 4 };
+      out.push(pulse ? { type: "effectScatter", ...dot, rippleEffect: { scale: 3.2, brushType: "fill", period: 2.4 } } : { type: "scatter", ...dot });
+    });
     const option = {
       animation: !reduced,
       animationDuration: 500,
@@ -70,44 +130,30 @@ function HeadlineChart({ labels, values, format, compare, delta, deltaLabel, ref
         axisLabel: { color: WARM.faint, fontSize: 11, hideOverlap: true, fontFamily: font }
       },
       yAxis: { type: "value", scale: true, splitNumber: 3, axisLabel: { show: false }, splitLine: { lineStyle: { color: WARM.track } } },
-      // ECharts 6.1.0 drops open-ended pieces ({lt: x} alone) and then crashes the line's
-      // gradient, so every piece is bounded on both sides.
-      visualMap: { type: "piecewise", show: false, dimension: 0, seriesIndex: 0, pieces: fadePieces(idxRef.current, n, c) },
-      series: [
-        {
-          type: "line",
-          data: values,
-          connectNulls: true,
-          showSymbol: false,
-          lineStyle: { width: 2.5, cap: "round", join: "round" },
-          z: 3,
-          markLine: reference ? {
-            symbol: "none",
-            silent: true,
-            lineStyle: { color: WARM.faint, type: [4, 4], width: 1 },
-            // Left end: the right end is where the latest point pulses.
-            label: { formatter: reference.label, position: "insideStartTop", color: WARM.sub, fontSize: 11, fontFamily: font, textBorderColor: WARM.card, textBorderWidth: 3 },
-            data: [{ yAxis: reference.value }]
-          } : void 0
-        },
-        ...compare ? [{ type: "line", data: compare, connectNulls: true, showSymbol: false, silent: true, z: 2, lineStyle: { width: 1.5, type: [4, 4], color: WARM.faint, opacity: 0.6 } }] : [],
-        ...lastI >= 0 ? [
-          reduced ? { type: "scatter", data: [[lastI, values[lastI]]], symbolSize: 8, itemStyle: { color: c }, silent: true, z: 4 } : { type: "effectScatter", data: [[lastI, values[lastI]]], symbolSize: 8, itemStyle: { color: c }, rippleEffect: { scale: 3.2, brushType: "fill", period: 2.4 }, silent: true, z: 4 }
-        ] : []
-      ]
+      // One fade per line, in its own colour. ECharts 6.1.0 drops open-ended pieces ({lt: x}
+      // alone) and then crashes the line's gradient, so every piece is bounded on both sides.
+      visualMap: layout.lines.map(({ r, main, soFar }) => ({
+        type: "piecewise",
+        show: false,
+        dimension: 0,
+        seriesIndex: soFar >= 0 ? [main, soFar] : main,
+        pieces: fadePieces(idxRef.current, n, r.color)
+      })),
+      series: out
     };
     chart.setOption(option, true);
-  }, [labels, values, compare, reference, color, reduced, themeTick]);
+  }, [labels, layout, compare, reference, partialI, rest, multi, n, reduced, themeTick]);
   React.useEffect(() => {
     idxRef.current = idx;
     const chart = chartRef.current;
     if (!chart) return;
-    chart.setOption({ visualMap: { pieces: fadePieces(idx, values.length, color ?? seriesColor(0)) } });
-  }, [idx, values.length, color, themeTick]);
+    chart.setOption({ visualMap: layout.lines.map(({ r }) => ({ pieces: fadePieces(idx, n, r.color) })) });
+  }, [idx, n, layout, themeTick]);
   const move = (to) => {
-    const i = Math.max(0, Math.min(values.length - 1, to));
+    const i = Math.max(0, Math.min(n - 1, to));
     setIdx(i);
-    chartRef.current?.dispatchAction({ type: "showTip", seriesIndex: 0, dataIndex: i });
+    const first = layout.lines[0];
+    if (first) chartRef.current?.dispatchAction({ type: "showTip", seriesIndex: i === partialI ? first.soFar : first.main, dataIndex: i });
   };
   const onKey = (e) => {
     const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
@@ -119,13 +165,24 @@ function HeadlineChart({ labels, values, format, compare, delta, deltaLabel, ref
       move(e.key === "Home" ? 0 : last);
     }
   };
-  const cur = values[idx];
-  const prevIdx = compare ? idx : previousIndex(values, idx);
-  const prev = compare ? compare[idx] : prevIdx >= 0 ? values[prevIdx] : null;
-  const d = cur != null && prev != null ? (delta ?? pctDelta)(cur, prev) : null;
-  const toneColor = d ? d.tone === "pos" ? WARM.pos : d.tone === "neg" ? WARM.danger : WARM.sub : WARM.sub;
-  return /* @__PURE__ */ jsxs("div", { style: { display: "flex", flexDirection: "column", height: "100%", minHeight: 160 }, children: [
-    /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3", style: { minHeight: 48 }, children: [
+  const focusLine = (name) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.dispatchAction({ type: "downplay" });
+    const line = name == null ? void 0 : layout.lines.find((l) => l.r.name === name);
+    if (line) chart.dispatchAction({ type: "highlight", seriesName: line.r.name });
+  };
+  const onPartial = idx === partialI;
+  const period = onPartial ? `${labels[idx]} \xB7 ${partial}` : labels[idx];
+  let header;
+  if (!multi) {
+    const v = rows[0].values;
+    const cur = v[idx];
+    const prevIdx = compare ? idx : prevWhere(idx, (i) => v[i] != null);
+    const prev = compare ? compare[idx] : prevIdx >= 0 ? v[prevIdx] : null;
+    const d = cur != null && prev != null && !onPartial ? (delta ?? pctDelta)(cur, prev) : null;
+    const toneColor = d ? d.tone === "pos" ? WARM.pos : d.tone === "neg" ? WARM.danger : WARM.sub : WARM.sub;
+    header = /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3", style: { minHeight: 48 }, children: [
       /* @__PURE__ */ jsx(RollingNumber, { value: cur != null ? format(cur) : "\u2014", className: "font-bold text-warm-ink", style: { fontSize: "clamp(26px, 3vw, 34px)", letterSpacing: "-0.02em" } }),
       d && /* @__PURE__ */ jsxs("span", { className: "text-[13px] font-semibold tabular-nums", style: { color: toneColor }, children: [
         d.text,
@@ -134,8 +191,30 @@ function HeadlineChart({ labels, values, format, compare, delta, deltaLabel, ref
           deltaLabel
         ] }) : null
       ] }),
-      /* @__PURE__ */ jsx("span", { className: "text-[13px] text-warm-faint", children: labels[idx] })
-    ] }),
+      /* @__PURE__ */ jsx("span", { className: "text-[13px] text-warm-faint", children: period })
+    ] });
+  } else {
+    header = /* @__PURE__ */ jsxs("div", { className: "px-3 pb-1", children: [
+      /* @__PURE__ */ jsx("div", { className: "text-[13px] text-warm-faint", children: period }),
+      /* @__PURE__ */ jsx("div", { className: "mt-0.5 flex flex-wrap gap-x-4 gap-y-1", children: rows.map((r) => {
+        const v = r.values[idx];
+        const body = /* @__PURE__ */ jsxs(Fragment, { children: [
+          /* @__PURE__ */ jsx("span", { "aria-hidden": "true", className: "inline-block h-2.5 w-2.5 flex-shrink-0 self-center rounded-sm", style: { background: r.color } }),
+          /* @__PURE__ */ jsx("span", { className: "text-xs text-warm-sub", children: r.name }),
+          /* @__PURE__ */ jsx(RollingNumber, { value: v != null ? format(v) : "\u2014", className: "text-[15px] font-bold text-warm-ink" })
+        ] });
+        const common = {
+          className: "inline-flex items-baseline gap-1.5 transition-opacity",
+          style: { opacity: r.hidden ? 0.35 : 1 },
+          onMouseEnter: r.hidden ? void 0 : () => focusLine(r.name),
+          onMouseLeave: r.hidden ? void 0 : () => focusLine(null)
+        };
+        return onToggleSeries ? /* @__PURE__ */ jsx("button", { type: "button", "aria-pressed": !r.hidden, onClick: () => onToggleSeries(r.name), ...common, children: body }, r.name) : /* @__PURE__ */ jsx("span", { ...common, children: body }, r.name);
+      }) })
+    ] });
+  }
+  return /* @__PURE__ */ jsxs("div", { style: { display: "flex", flexDirection: "column", height: "100%", minHeight: 160 }, children: [
+    header,
     /* @__PURE__ */ jsx(
       "div",
       {
@@ -150,12 +229,12 @@ function HeadlineChart({ labels, values, format, compare, delta, deltaLabel, ref
     )
   ] });
 }
-function lastIndex(values) {
-  for (let i = values.length - 1; i >= 0; i--) if (values[i] != null) return i;
+function lastWhere(n, has) {
+  for (let i = n - 1; i >= 0; i--) if (has(i)) return i;
   return -1;
 }
-function previousIndex(values, i) {
-  for (let j = i - 1; j >= 0; j--) if (values[j] != null) return j;
+function prevWhere(i, has) {
+  for (let j = i - 1; j >= 0; j--) if (has(j)) return j;
   return -1;
 }
 function pctDelta(current, previous) {

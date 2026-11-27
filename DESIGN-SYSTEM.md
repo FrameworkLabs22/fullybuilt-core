@@ -194,6 +194,17 @@ latest point pulses, and the line after the cursor fades. Chosen by Jack on 2026
 drops into `ChartCard` as the child; leave ChartCard's `ariaLabel` off (the chart is
 interactive and labels itself).
 
+- **Several lines** (`series`, v0.5.1): the big number becomes a readout row (each line's
+  name and value at the cursor) that *is* the legend: pass `onToggleSeries` and a click hides
+  a line, and hovering a readout brings its line forward. Don't also pass ChartCard a `legend`.
+  Pass each line's `color` when lines can be filtered, so colour follows the entity.
+- **A period still in progress** (`partial="week so far"`): the last segment is dashed and the
+  chart rests on the last complete period, so a half-week never headlines as a crash.
+- **Load it only where it is seen.** A page that keeps the chart in a dialog should lazy-load the
+  dialog (Customer Care does), or every visit pays for ECharts.
+- `RollingNumber` digits are inline-blocks, not flex items: flex items copy with a line break
+  between every character (v0.5.0 copied "13.6%" as "1↵3↵.↵6↵%").
+
 It runs on **ECharts** (canvas), imported piece by piece from `echarts/core`. Costs to know:
 a page that uses it adds about 180 KB compressed (pages that don't are untouched, because the
 package is side-effect-free and unbundled), and canvas can't read CSS variables, so colours

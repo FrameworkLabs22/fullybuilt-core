@@ -53,7 +53,7 @@ export { PageTabList, PageTabTrigger } from "./PageTabs";
 export { CountUp } from "./CountUp";
 export { RollingNumber } from "./RollingNumber";
 export { HeadlineChart } from "./charts";
-export type { HeadlineChartProps, HeadlineChartDelta } from "./charts";
+export type { HeadlineChartProps, HeadlineChartDelta, HeadlineChartSeries } from "./charts";
 export { Stagger } from "./Stagger";
 export { SPACE } from "./spacing";
 export { PageStack } from "./PageStack";

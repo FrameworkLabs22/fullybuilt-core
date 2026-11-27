@@ -13,6 +13,7 @@ interface RollingNumberProps {
  *
  * At rest the DOM holds only the real characters, so copy, find-in-page and screen readers all
  * read the plain value; the outgoing digit exists only for the roll and is aria-hidden.
+ * Inline-blocks, not flex: flex items copy with a line break between every character.
  * Under prefers-reduced-motion the digits change without moving.
  */
 declare function RollingNumber({ value, className, style }: RollingNumberProps): React.JSX.Element;

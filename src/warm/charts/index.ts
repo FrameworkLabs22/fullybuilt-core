@@ -20,4 +20,4 @@ export {
   crosshairCursor,
 } from "./constants";
 export { HeadlineChart } from "./HeadlineChart";
-export type { HeadlineChartProps, HeadlineChartDelta } from "./HeadlineChart";
+export type { HeadlineChartProps, HeadlineChartDelta, HeadlineChartSeries } from "./HeadlineChart";
